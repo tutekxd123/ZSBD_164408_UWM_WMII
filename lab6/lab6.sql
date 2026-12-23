@@ -134,3 +134,69 @@ END;
 EXEC task7(10099,'1.01')
 
 --8. Przenosząca pracownika między departamentami z parametrami employee_id i new_department_id. Sprawdź czy nowy departament istnieje. Dodaj własny wyjątek gdy pracownik nie istnieje. 
+CREATE PROCEDURE  task8(employee_id_val IN NUMBER, new_department_id IN NUMBER) IS
+manager_ID_Dep NUMBER;
+department_not_found exception;
+employee_not_found exception;
+
+BEGIN
+    --Sprawdzmy czy jest taki department
+    SELECT MANAGER_ID into manager_ID_Dep from DEPARTMENTS where DEPARTMENTS.DEPARTMENT_ID=new_department_id;
+    -- Mamy manager ID i pewnosc ze department jest
+    UPDATE EMPLOYEES set DEPARTMENT_ID=new_department_id, MANAGER_ID= manager_ID_Dep where EMPLOYEE_ID=employee_id_val;
+    --Sprawdzmy Ile wynikow update dalo jezeli 0 to na 90% poprostu nie ma takiego employee
+    if SQL%ROWCOUNT=0 then
+        raise employee_not_found;
+    end if;
+
+    COMMIT;
+    EXCEPTION
+        when NO_DATA_FOUND then
+            ROLLBACK;
+            DBMS_OUTPUT.put_line('Error: task8 dep not found');
+        when employee_not_found then
+            ROLLBACK;
+            DBMS_OUTPUT.put_line('Error: task8 employee not found');
+        when others then
+            ROLLBACK;
+            DBMS_OUTPUT.put_line('Error: task8 unknown');
+    
+END;
+exec task8(999,90);
+
+--9.Usuwająca departament po department_id tylko jeśli nie ma przypisanych pracowników. Użyj wyjątku WHEN OTHERS i zwróć komunikat o błędzie.
+CREATE PROCEDURE task9(department_id_val IN NUMBER) IS
+numberCountSql NUMBER;
+notFoundDept EXCEPTION;
+department_not_empty EXCEPTION;
+BEGIN
+    --Check Exist Department
+    SELECT COUNT(*) into numberCountSql from departments where departments.department_id = department_id_val;
+    if numberCountSql=0 then
+        raise notFoundDept;
+    end if;
+    --Now get Count in DEPT Employees
+    SELECT COUNT(*) into numberCountSql from employees where employees.department_id=department_id_val;
+
+    if numberCountSql>0 then
+        raise department_not_empty;
+    end if;
+
+    -- Now Delete Depts if 0
+    DELETE FROM DEPARTMENTS where DEPARTMENTS.DEPARTMENT_ID = department_id_val;
+
+
+    COMMIT;
+    EXCEPTION
+        when notFoundDept then
+            DBMS_OUTPUT.put_line('DEPT: NOT FOUND');
+            ROLLBACK;
+        WHEN department_not_empty THEN
+            ROLLBACK;
+            DBMS_OUTPUT.PUT_LINE('DEPT: HAS EMPLOYEES');
+        when OTHERS then
+            DBMS_OUTPUT.put_line('TASK 9: Other Error ' || SQLERRM);
+            ROLLBACK;
+END;
+
+exec task9(260);
